@@ -1,101 +1,70 @@
 {
-  "screen": {
-    "width": 1920,
-    "height": 1080
-  },
-  "wallpaper": {
-    "id": "xewljv",
-    "url": "https://wallhaven.cc/w/xewljv",
-    "resolution": "3840x2160"
-  },
   "screenshots": [
     {
+      "caption": "Genre pills, sort tabs and the Nature genre selected.",
       "file": "genre-dark.png",
-      "state": "genre",
-      "theme": "dark",
-      "caption": "Genre pills, sort tabs and the Nature genre selected. (dark theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Dark"
     },
     {
+      "caption": "Salt.er opens as a Windows 11 flyout above the tray.",
       "file": "hero.png",
-      "state": "hero",
-      "theme": null,
-      "caption": "Salt.er opens as a translucent Windows 11 flyout above the tray.",
-      "width": 1451,
-      "height": 816
+      "theme": "Dark"
     },
     {
+      "caption": "The feed with the Set button shown on the wallpaper under the pointer.",
+      "file": "feed-dark.png",
+      "theme": "Dark"
+    },
+    {
+      "caption": "Wallpaper details: preview, tags and the Set as wallpaper button.",
       "file": "detail-dark.png",
-      "state": "detail",
-      "theme": "dark",
-      "caption": "Wallpaper details: preview, tags and the Set as wallpaper button. (dark theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Dark"
     },
     {
+      "caption": "The confirmation toast after setting a wallpaper.",
       "file": "applied-dark.png",
-      "state": "applied",
-      "theme": "dark",
-      "caption": "The confirmation toast after setting a wallpaper. (dark theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Dark"
     },
     {
+      "caption": "Searching with the filters panel open, 4K+ chosen and the people tag excluded.",
       "file": "search-filters-dark.png",
-      "state": "search-filters",
-      "theme": "dark",
-      "caption": "Searching for \"mountains\" (all genres) with the filters panel open, the 4K+ resolution chosen and the people tag excluded. (dark theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Dark"
     },
     {
+      "caption": "Settings: API key, content, download folder, start with Windows and theme.",
       "file": "settings-dark.png",
-      "state": "settings",
-      "theme": "dark",
-      "caption": "Settings: API key, content, download folder, start with Windows and theme. (dark theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Dark"
     },
     {
+      "caption": "Genre pills, sort tabs and the Nature genre selected.",
       "file": "genre-light.png",
-      "state": "genre",
-      "theme": "light",
-      "caption": "Genre pills, sort tabs and the Nature genre selected. (light theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Light"
     },
     {
+      "caption": "The feed with the Set button shown on the wallpaper under the pointer.",
+      "file": "feed-light.png",
+      "theme": "Light"
+    },
+    {
+      "caption": "Wallpaper details: preview, tags and the Set as wallpaper button.",
       "file": "detail-light.png",
-      "state": "detail",
-      "theme": "light",
-      "caption": "Wallpaper details: preview, tags and the Set as wallpaper button. (light theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Light"
     },
     {
+      "caption": "The confirmation toast after setting a wallpaper.",
       "file": "applied-light.png",
-      "state": "applied",
-      "theme": "light",
-      "caption": "The confirmation toast after setting a wallpaper. (light theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Light"
     },
     {
+      "caption": "Searching with the filters panel open, 4K+ chosen and the people tag excluded.",
       "file": "search-filters-light.png",
-      "state": "search-filters",
-      "theme": "light",
-      "caption": "Searching for \"mountains\" (all genres) with the filters panel open, the 4K+ resolution chosen and the people tag excluded. (light theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Light"
     },
     {
+      "caption": "Settings: API key, content, download folder, start with Windows and theme.",
       "file": "settings-light.png",
-      "state": "settings",
-      "theme": "light",
-      "caption": "Settings: API key, content, download folder, start with Windows and theme. (light theme)",
-      "width": 400,
-      "height": 692
+      "theme": "Light"
     }
-  ]
+  ],
+  "wallpapers": "wallhaven.cc"
 }
