@@ -26,6 +26,7 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, MonitorFromRect,
 };
+use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -124,9 +125,9 @@ impl App {
             dirty: false,
             wake: None,
             shown: false,
-            hidden_at: None,
+            hidden_at: Some(Instant::now()),
             auto_hidden_at: None,
-            released: true,
+            released: false,
             picking: false,
             clicks: (0, 0, 0, 0),
             surrogate: None,
@@ -432,6 +433,8 @@ impl App {
         self.images.reload();
         self.fonts.clear();
         self.renderer.trim();
+        // Nothing of the flyout is needed until it is opened again.
+        let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
         None
     }
 

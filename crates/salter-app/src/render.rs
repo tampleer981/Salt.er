@@ -66,7 +66,12 @@ impl Renderer {
         let dxgi: IDXGIDevice3 = d3d.cast()?;
         unsafe {
             let adapter: IDXGIAdapter1 = dxgi.GetAdapter()?.cast()?;
-            let software = adapter.GetDesc1()?.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0;
+            let about = adapter.GetDesc1()?;
+            // The Basic Render Driver stands in for a missing graphics card without always saying that it is one.
+            let software = about.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0
+                || (about.VendorId, about.DeviceId) == (0x1414, 0x8C);
+            let name = String::from_utf16_lossy(&about.Description);
+            log::info!("Drawing with {} (software: {software}).", name.trim_end_matches('\0'));
             let _ = dxgi.cast::<IDXGIDevice1>()?.SetMaximumFrameLatency(1);
             let dxgi_factory: IDXGIFactory2 = adapter.GetParent()?;
             let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
