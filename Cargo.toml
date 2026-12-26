@@ -20,7 +20,7 @@ accesskit = "0.25"
 accesskit_windows = "0.35"
 velopack = { version = "=1.2.161", features = ["public-utils"] }
 windows = "0.62"
-windows-core = "0.62"
+windows-core = "0.101"
 windows-numerics = "0.3"
 log = { version = "0.4", features = ["std"] }
 tempfile = "3"
