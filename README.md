@@ -126,7 +126,7 @@ ARM64.
 
 | Resource | Typical use |
 | --- | --- |
-| Download | About 1 MB portable, 9 MB with the installer |
+| Download | About 1 MB portable, 11 MB with the installer |
 | Memory, flyout open | 45–80 MB, depending on how far you scroll; your graphics driver may add to it |
 | Memory, flyout hidden | 25 MB after sign-in, a few MB 20 seconds after the flyout was closed |
 | Processor | Nothing while hidden, next to nothing while open |
