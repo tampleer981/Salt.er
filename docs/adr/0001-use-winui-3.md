@@ -1,6 +1,6 @@
 # Use WinUI 3 for the user interface
 
-- Status: Accepted
+- Status: Superseded by [ADR 0004](0004-rust-and-direct2d.md)
 - Date: 2026-11-21
 
 ## Context and Problem Statement

@@ -57,7 +57,7 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Attach or paste relevant lines from `%LOCALAPPDATA%\Salt.er\logs`. Remove your API key if it appears.
+      description: Attach or paste relevant lines from `%LOCALAPPDATA%\Salt.er\logs` (`data\logs` in a portable copy). Remove your API key if it appears.
       render: text
     validations:
       required: false

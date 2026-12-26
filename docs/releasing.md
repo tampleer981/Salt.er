@@ -1,6 +1,7 @@
 # Releasing
 
-Releases are cut by pushing a version tag. The release workflow does the rest.
+A new section in `CHANGELOG.md` makes a release. The release workflow does the
+rest.
 
 ## Versioning
 
@@ -28,9 +29,9 @@ Pushing a `vx.y.z` tag by hand still works as an alternative.
 `.github/workflows/release.yml` runs when `CHANGELOG.md` changes on `main`
 (publishing only a version that has no tag yet) and on `v*.*.*` tags.
 
-1. **Pack** runs `build/pack.ps1` on a Windows runner for x64 and ARM64: a
-   self-contained publish, the portable ZIP, the Velopack installer and update
-   feed, and a per-architecture `SHA256SUMS.txt`.
+1. **Pack** runs `cargo xtask pack` on a Windows runner for x64 and ARM64: the
+   executable, the portable ZIP, the Velopack installer and update feed, and a
+   per-architecture `SHA256SUMS.txt`.
 2. **Publish release** verifies each architecture's checksums, merges the files
    into one set with a single `SHA256SUMS.txt`, extracts the notes from
    `CHANGELOG.md`, and creates the GitHub release.
@@ -54,6 +55,18 @@ builds a delta package only when it can find the previous release's full
 package in the output directory, which the workflow does not download, so
 updates currently use the full package. Delta packages are an optimization,
 not a requirement.
+
+## Names that must not change
+
+Installed copies find and start their updates by these names. Changing one would
+leave them on their current version for good:
+
+- the pack id `Salt.er` and the executable `Salter.App.exe`,
+- the channels `win-x64` and `win-arm64`,
+- the repository URL in `updates.rs`.
+
+CI installs release 1.3.0, the last one built on .NET, and updates it to the
+current build on every push.
 
 ## Verifying a release
 

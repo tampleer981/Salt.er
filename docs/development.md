@@ -2,98 +2,95 @@
 
 ## Prerequisites
 
-- Windows 11 to build and run the app. Windows 10 2004 or later runs it.
-- The .NET SDK pinned in `global.json` (.NET 10).
-- Visual Studio 2026 with the **Windows application development** workload, or
-  the .NET SDK with the Windows App SDK build tools.
-- PowerShell 7.2 or later to run `build/pack.ps1`.
+- [Rust](https://rustup.rs); `rust-toolchain.toml` selects the version.
+- On Windows, the C++ build tools of Visual Studio (linker and Windows SDK).
+- The .NET SDK, only to build the installer: the Velopack command line needs it.
 
-`Salter.Core`, `Salter.Presentation` and their tests build and run on Windows,
-Linux and macOS. Only `Salter.App` requires Windows.
+`salter-core`, `salter-ui` and their tests build and run on any system.
 
 ## Build and test
 
-The portable projects and their tests, on any OS:
-
 ```powershell
-dotnet test --solution Salt.er.Portable.slnf
-dotnet format Salt.er.Portable.slnf --verify-no-changes
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
 ```
 
-Tests use xUnit v3 on Microsoft.Testing.Platform, so the solution is passed with
-`--solution`. Warnings are errors, and every public member of `Salter.Core` and
-`Salter.Presentation` needs an XML documentation comment.
-
-The app, on Windows:
+On Windows, start the app from the sources. It has no main window; the flyout
+opens above the tray and the icon may be in the overflow.
 
 ```powershell
-dotnet build src/Salter.App/Salter.App.csproj
-dotnet build src/Salter.App/Salter.App.csproj -r win-arm64 -p:Platform=arm64
+cargo run -p salter-app
 ```
 
-`Salt.er.sln` contains every project, including the app, and opens in Visual
-Studio.
-
-To produce the release files (installer, update feed, portable ZIP and
-checksums) in `artifacts/releases/<arch>`:
+With the `mock` feature the app shows generated wallpapers and needs no
+connection:
 
 ```powershell
-pwsh build/pack.ps1 -Version 0.1.0-local -Arch x64
+cargo run -p salter-app --features mock
 ```
 
-## Running and debugging
+The app also cross-compiles from Linux with MinGW and runs in Wine, without the
+acrylic, which is handy for a quick look at a layout:
 
-Run `Salter.App` from Visual Studio or `dotnet run --project src/Salter.App`.
-The app has no window of its own; look for the icon in the notification area
-(it may be in the overflow).
+```shell
+cargo build -p salter-app --features mock --target x86_64-pc-windows-gnu
+```
 
-- Logs are in `%LOCALAPPDATA%\Salt.er\logs`. Start there for any failure.
-- Delete `%LOCALAPPDATA%\Salt.er\settings.json` to reset settings.
-- The API key is the Credential Manager entry `Salt.er/...`; remove it there
-  to test the no-key path.
-- Update checks are off for builds that Setup did not install, so a debug
-  build never updates itself.
-- A second launch hands over to the running instance. Exit the tray icon
-  before restarting under the debugger.
+The release files (installer, update feed, portable ZIP and checksums) go to
+`artifacts/releases/<arch>`:
 
-## Conventions
+```powershell
+cargo xtask pack --version 0.1.0-local --arch x64
+```
 
-- C# style is defined in `.editorconfig` and enforced by `dotnet format`.
-  Nullable reference types are enabled and warnings are errors.
-- Package versions are central, in `Directory.Packages.props`.
-- Logic goes in `Salter.Core` or `Salter.Presentation` behind an interface,
-  with tests; `Salter.App` stays thin.
-- User-facing strings are English and live in
-  `src/Salter.App/Strings/en-US/Resources.resw`. View models obtain them
-  through `ILocalizer`.
-- Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
-- Record architectural decisions as ADRs in [adr](adr/README.md).
-- UI follows the Windows 11 Fluent design language in [design.md](design.md):
-  WinUI default controls and theme resources, and the motion rules there. Never
-  animate the opacity, scale or translation of a control template part.
+## Debugging
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md) for the pull request process.
+- Logs are in `%LOCALAPPDATA%\Salt.er\logs`, or in `data\logs` of a portable
+  copy. Start there for any failure.
+- To keep a development build away from your own settings, put an empty
+  `portable.txt` next to the executable; it then uses the `data` folder there.
+- Delete `settings.json` to reset the settings.
+- The API key is the Credential Manager entry `Salt.er/wallhaven-api-key`.
+- Update checks are off for builds that Setup did not install.
+- A second launch only opens the flyout of the running copy. Exit it from the
+  tray menu before starting a new build.
+- `SALTER_FORCE_ACRYLIC=1` shows the acrylic even on machines without a
+  graphics card or with transparency turned off.
+
+## Tests
+
+| Where | What |
+| --- | --- |
+| `salter-core` | Queries, the client's limits and retries, settings files, downloads, and the state of every screen |
+| `salter-ui/src/tests.rs` | Drives the whole flyout with clicks, keys, touch and screen reader actions, against fake services |
+| `cargo xtask screenshots` | Uses the real app on a real Windows desktop |
+| `cargo xtask upgrade` | Installs a release, updates it to this build and uninstalls it |
+
+`cargo xtask screenshots` is the crash test of the UI. It turns the Windows
+animation effects on, starts a portable copy per theme, finds every control
+through UI Automation, uses it with real mouse and keyboard input, and checks
+that it did its job. It fails if the app ends, logs an error, or writes anything
+outside its own folder. CI runs it on x64 and ARM64 for every push.
+
+**It takes over the desktop it runs on** and changes the wallpaper, resolution
+and animation settings, so do not run it on a machine you are working on.
 
 ## Documentation screenshots
 
-The images in `docs/assets/screenshots` are real captures of the packaged app,
-not mockups. The `Screenshots` workflow (`.github/workflows/screenshots.yml`)
-runs `tools/screenshots/Capture-Screenshots.ps1` on a Windows runner. The script
-launches the app, seeds `settings.json` for each theme, drives the UI through
-UI Automation by `AutomationProperties.Name`, saves PNGs and a
-`manifest.json`, and the workflow commits them back to the branch. It runs on
-manual dispatch, and on pushes to branches other than `main` and pull requests
-to `main` that change the app, the presentation layer or the capture tooling.
-Pull request runs commit nothing.
+The images in `docs/assets/screenshots` are real captures from that same run,
+not mockups. The `Screenshots` workflow commits them to the branch when the UI
+changes; review them before merging.
 
-The same run is the UI crash test. The script turns Windows animation effects
-on first (hosted runners have them off, which hides crashes in animated
-controls), and after the captures it uses every interactive control once per
-theme. After each state and step it checks that the app is still running and
-that its log has no `[FTL]` or `Unhandled` entry; on a crash it prints the app
-log and the Windows Application event log entries and fails the run. CI's
-build job also opens the flyout with animation effects on for ten seconds.
+## Conventions
 
-When the UI changes, update the script if an automation name changed, run the
-workflow, and review the new images before merging. Controls need a stable
-`AutomationProperties.Name` to be reachable by the script.
+- `rustfmt` and Clippy decide the style; warnings are errors in CI.
+- Logic goes into `salter-core` or `salter-ui`, with tests; `salter-app` stays
+  thin and holds all `unsafe` code.
+- User-visible text is English and lives in `salter-core/src/strings.rs`.
+- Every control has a name; screen readers and the UI test depend on it.
+- The look follows [design.md](design.md).
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+- Record architectural decisions as ADRs in [adr](adr/README.md).
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the pull request process.
