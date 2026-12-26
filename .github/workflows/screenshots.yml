@@ -1,24 +1,15 @@
 name: Screenshots
 
-# Captures real screenshots of the app for the documentation and commits them to the branch the run is for. The
-# capture also drives every interactive control with Windows animation effects on, and fails if the app crashes,
-# so it runs whenever the UI or the capture tooling changes: on pushes to branches other than main, and on pull
-# requests to main (which only check; they commit nothing).
+# Captures real screenshots of the app for the documentation and commits them to the branch the run is for. Run it by
+# hand after a change to the UI; CI uses the app in the same way on every push but commits nothing.
 on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
     paths:
-      - src/Salter.App/**
-      - src/Salter.Presentation/**
-      - tools/screenshots/**
-      - .github/workflows/screenshots.yml
-  pull_request:
-    branches: [main]
-    paths:
-      - src/Salter.App/**
-      - src/Salter.Presentation/**
-      - tools/screenshots/**
+      - crates/salter-ui/**
+      - crates/salter-app/**
+      - xtask/src/ui/**
       - .github/workflows/screenshots.yml
 
 permissions:
@@ -27,10 +18,6 @@ permissions:
 concurrency:
   group: screenshots-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
   capture:
@@ -45,54 +32,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref }}
+      - uses: Swatinem/rust-cache@v2
 
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
+      - name: Build the app
+        run: cargo build --release --locked --package salter-app
 
-      - name: Publish the app
-        run: >
-          dotnet publish src/Salter.App/Salter.App.csproj -c Release -r win-x64 --self-contained
-          -p:Platform=x64 -o artifacts/screenshot-app
-
-      # XAML pages load through the project PRI (ms-appx:///... -> Files/...); without it no page can load.
-      - name: Check the published XAML resources
-        shell: pwsh
-        run: |
-          $pri = Join-Path 'artifacts/screenshot-app' 'Salter.App.pri'
-          if (-not (Test-Path -LiteralPath $pri)) {
-            Write-Host '::error::Salter.App.pri is missing from the published app; no XAML page can load.'
-            exit 1
-          }
-
-      # The script also switches the display to 1920x1080 when the runner's display allows it, and turns Windows
-      # animation effects on. It exits with 1 when the app crashes.
       - name: Capture screenshots
-        id: capture
-        shell: pwsh
-        # Names any missing XAML resource or failed binding in the app log the script prints on failure.
-        env:
-          SALTER_XAML_TRACE: '1'
-        run: >
-          ./tools/screenshots/Capture-Screenshots.ps1
-          -AppPath artifacts/screenshot-app/Salter.App.exe
-          -OutputDir docs/assets/screenshots
+        run: cargo xtask screenshots --app target/release/salter-app.exe
 
-      - name: Upload screenshots
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: docs/assets/screenshots
-          if-no-files-found: warn
-          retention-days: 7
-
-      # Only after a successful capture: a crashed run would replace the documentation with a partial set. Its
-      # diagnostics (full-screen images of the failed states) are in the uploaded artifact instead. Pull request runs
-      # (refs/pull/...) commit nothing.
       - name: Commit screenshots
-        if: ${{ !cancelled() && steps.capture.outcome == 'success' && github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/') }}
-        shell: pwsh
+        if: github.ref != 'refs/heads/main'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898729+github-actions[bot]@users.noreply.github.com'
@@ -102,7 +51,6 @@ jobs:
             Write-Host 'Screenshots unchanged; nothing to commit.'
             exit 0
           }
-
           git commit -m 'docs: update screenshots'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The branch may have moved on while the screenshots were being captured.

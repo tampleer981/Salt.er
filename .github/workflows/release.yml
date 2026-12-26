@@ -24,8 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  CARGO_TERM_COLOR: always
 
 jobs:
   plan:
@@ -92,12 +91,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
       - name: Test
-        run: dotnet test --solution Salt.er.Portable.slnf -c Release
+        run: cargo test --workspace --locked
 
   pack:
     name: Pack (${{ matrix.arch }})
@@ -115,16 +110,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
+      - name: Add the compile target
+        if: matrix.arch == 'arm64'
+        run: rustup target add aarch64-pc-windows-msvc
 
       - name: Build and package
-        shell: pwsh
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          ARCH: ${{ matrix.arch }}
-        run: ./build/pack.ps1 -Version $env:VERSION -Arch $env:ARCH
+        run: cargo xtask pack --version $env:VERSION --arch ${{ matrix.arch }}
 
       - name: Upload release files
         uses: actions/upload-artifact@v4
