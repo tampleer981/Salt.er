@@ -14,8 +14,9 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  CARGO_TERM_COLOR: always
+  # Higher than any release, so the upgrade test can replace one with this build.
+  VERSION: 99.0.0-ci.${{ github.run_number }}
 
 jobs:
   test:
@@ -24,30 +25,34 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
 
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      # The WinUI app only builds on Windows; the solution filter holds the portable projects.
       - name: Verify formatting
-        run: dotnet format Salt.er.Portable.slnf --verify-no-changes
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
-        run: >
-          dotnet test --solution Salt.er.Portable.slnf -c Release
-          --coverage --report-trx --results-directory ./TestResults
+        run: cargo test --workspace --locked
 
-      - name: Upload test results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: TestResults/**
-          if-no-files-found: warn
+  # The app itself is empty on other systems.
+  test-windows:
+    name: Test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
 
-  build-app:
-    name: Build app (${{ matrix.arch }})
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+  package:
+    name: Package (${{ matrix.arch }})
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
@@ -56,198 +61,17 @@ jobs:
         arch: [x64, arm64]
     steps:
       - uses: actions/checkout@v5
-
-      - uses: actions/setup-dotnet@v5
+      - uses: Swatinem/rust-cache@v2
         with:
-          global-json-file: global.json
+          key: ${{ matrix.arch }}
 
-      # Builds the same release files as a tag would, so packaging breaks show up on every push.
+      - name: Add the compile target
+        if: matrix.arch == 'arm64'
+        run: rustup target add aarch64-pc-windows-msvc
+
+      # The same release files a release would have, so packaging breaks show up on every push.
       - name: Build and package
-        shell: pwsh
-        env:
-          # Velopack needs a version of at least 0.0.1; the run number tells CI builds apart.
-          VERSION: 0.0.1-ci.${{ github.run_number }}
-          ARCH: ${{ matrix.arch }}
-        run: ./build/pack.ps1 -Version $env:VERSION -Arch $env:ARCH
-
-      # The runner is x64, so only that build can run here. A build can succeed and still fail at startup (a missing
-      # XAML resource, for example), so start the published app in the background and wait for its startup log line.
-      - name: Smoke test the published app
-        if: ${{ matrix.arch == 'x64' }}
-        shell: pwsh
-        run: |
-          $exe = Join-Path $PWD 'artifacts/publish/x64/Salter.App.exe'
-          $logs = Join-Path $env:LOCALAPPDATA 'Salt.er/logs'
-          # Logged by App.Start once the tray icon is up (App.xaml.cs, LogStarted).
-          $started = 'Salt\.er started \(background: True\)'
-          $since = Get-Date
-          $process = Start-Process -FilePath $exe -ArgumentList '--background' -PassThru
-          # Holding the handle keeps the exit code readable after the process ends.
-          $null = $process.Handle
-
-          function Get-NewestLog {
-            Get-ChildItem -LiteralPath $logs -Filter 'salter-*.log' -File -ErrorAction SilentlyContinue |
-              Where-Object { $_.LastWriteTime -ge $since.AddSeconds(-2) } |
-              Sort-Object -Property LastWriteTime -Descending |
-              Select-Object -First 1
-          }
-
-          function Read-Log($file) {
-            # The app keeps the file open for writing.
-            $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
-            try { return [IO.StreamReader]::new($stream).ReadToEnd() } finally { $stream.Dispose() }
-          }
-
-          $ok = $false
-          $deadline = (Get-Date).AddSeconds(20)
-          while ((Get-Date) -lt $deadline) {
-            if ($process.HasExited) { break }
-            $log = Get-NewestLog
-            if ($null -ne $log -and (Read-Log $log) -match $started) {
-              $ok = $true
-              break
-            }
-            Start-Sleep -Milliseconds 500
-          }
-
-          $log = Get-NewestLog
-          if ($null -ne $log) {
-            Write-Host "::group::$($log.Name)"
-            Write-Host (Read-Log $log)
-            Write-Host '::endgroup::'
-          }
-          else {
-            Write-Host "No log file in $logs."
-          }
-
-          if ($process.HasExited) {
-            Write-Host "::error::The app exited during startup with code $($process.ExitCode)."
-            exit 1
-          }
-
-          Stop-Process -Id $process.Id -Force
-          if (-not $ok) {
-            Write-Host '::error::The app did not log its startup within 20 seconds.'
-            exit 1
-          }
-
-          Write-Host 'The app started.'
-
-      # Hosted runners turn Windows animation effects off, which skips every animation and so hides crashes in
-      # animated controls. Turn them on, open the flyout (no --background) and check that the app logs its start,
-      # stays up for 10 seconds and logs nothing fatal or unhandled.
-      - name: Smoke test the flyout with animations on
-        if: ${{ matrix.arch == 'x64' }}
-        shell: pwsh
-        run: |
-          Add-Type -Namespace Salter -Name Spi -MemberDefinition @'
-          [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
-          public static extern bool Set(uint action, uint param, IntPtr value, uint winIni);
-          [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
-          public static extern bool Get(uint action, uint param, out int value, uint winIni);
-          '@
-          # SPI_SETCLIENTAREAANIMATION and SPI_SETUIEFFECTS, saved and broadcast (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE).
-          foreach ($action in 0x1043, 0x103F) {
-            if (-not [Salter.Spi]::Set($action, 0, [IntPtr]1, 0x03)) {
-              $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-              Write-Host "::error::SystemParametersInfo(0x$($action.ToString('X4'))) failed with $code."
-              exit 1
-            }
-          }
-          $on = 0
-          $null = [Salter.Spi]::Get(0x1042, 0, [ref]$on, 0)
-          Write-Host "Client area animations: $($on -ne 0)"
-          if ($on -eq 0) {
-            Write-Host '::error::Client area animations are still off.'
-            exit 1
-          }
-
-          # The previous step's app must be gone, or this start would only hand over to it and exit.
-          Get-Process -Name 'Salter.App' -ErrorAction SilentlyContinue | Stop-Process -Force
-          Get-Process -Name 'Salter.App' -ErrorAction SilentlyContinue | Wait-Process -Timeout 20
-          Start-Sleep -Seconds 2
-
-          $exe = Join-Path $PWD 'artifacts/publish/x64/Salter.App.exe'
-          $logs = Join-Path $env:LOCALAPPDATA 'Salt.er/logs'
-          $started = 'Salt\.er started \(background: False\)'
-          $crash = '\[FTL\]|Unhandled'
-
-          function Get-NewestLog {
-            Get-ChildItem -LiteralPath $logs -Filter 'salter-*.log' -File -ErrorAction SilentlyContinue |
-              Sort-Object -Property LastWriteTime -Descending |
-              Select-Object -First 1
-          }
-
-          # Only what this run logs: the rest of the file it starts with, or all of a newer one.
-          $baseline = Get-NewestLog
-          function Read-NewLog {
-            $file = Get-NewestLog
-            if ($null -eq $file) { return '' }
-            # The app keeps the file open for writing.
-            $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
-            try {
-              if ($null -ne $baseline -and $baseline.FullName -eq $file.FullName) {
-                $null = $stream.Seek([Math]::Min($baseline.Length, $stream.Length), 'Begin')
-              }
-              return [IO.StreamReader]::new($stream).ReadToEnd()
-            }
-            finally { $stream.Dispose() }
-          }
-
-          $process = Start-Process -FilePath $exe -PassThru
-          # Holding the handle keeps the exit code readable after the process ends.
-          $null = $process.Handle
-
-          $ok = $false
-          $deadline = (Get-Date).AddSeconds(20)
-          while ((Get-Date) -lt $deadline -and -not $process.HasExited) {
-            if ((Read-NewLog) -match $started) {
-              $ok = $true
-              break
-            }
-            Start-Sleep -Milliseconds 500
-          }
-
-          # With the flyout open and animating, the app must stay up.
-          if ($ok) {
-            $until = (Get-Date).AddSeconds(10)
-            while ((Get-Date) -lt $until -and -not $process.HasExited -and (Read-NewLog) -notmatch $crash) {
-              Start-Sleep -Milliseconds 500
-            }
-          }
-
-          $log = Read-NewLog
-          Write-Host '::group::App log of this run'
-          Write-Host $log
-          Write-Host '::endgroup::'
-
-          $failed = $false
-          if ($process.HasExited) {
-            Write-Host ("::error::The app exited with code 0x{0:X8} while its flyout was open." -f $process.ExitCode)
-            $failed = $true
-          }
-          elseif (-not $ok) {
-            Write-Host '::error::The app did not log its start (background: False) within 20 seconds.'
-            $failed = $true
-          }
-
-          if ($log -match $crash) {
-            Write-Host '::error::The app log has a fatal or unhandled entry.'
-            $failed = $true
-          }
-
-          if ($failed) {
-            $filter = @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) }
-            Get-WinEvent -FilterHashtable $filter -MaxEvents 10 -ErrorAction SilentlyContinue |
-              ForEach-Object { Write-Host "$($_.TimeCreated) $($_.ProviderName): $($_.Message)" }
-          }
-
-          if (-not $process.HasExited) {
-            Stop-Process -Id $process.Id -Force
-          }
-
-          if ($failed) { exit 1 }
-          Write-Host 'The flyout stayed up for 10 seconds with animations on.'
+        run: cargo xtask pack --version $env:VERSION --arch ${{ matrix.arch }}
 
       - name: Upload release files
         uses: actions/upload-artifact@v4
@@ -256,3 +80,69 @@ jobs:
           path: artifacts/releases/${{ matrix.arch }}
           if-no-files-found: error
           retention-days: 7
+
+  # A build can succeed and still not work, so the packaged app is used like a person would on both architectures.
+  use:
+    name: Use the app (${{ matrix.arch }})
+    needs: package
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-latest }
+          - { arch: arm64, runner: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: use-${{ matrix.arch }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: salter-win-${{ matrix.arch }}
+          path: artifacts/release
+
+      - name: Use every control
+        run: |
+          Expand-Archive (Get-Item artifacts/release/*-portable.zip) artifacts/portable
+          cargo xtask screenshots --app artifacts/portable/Salter.App.exe --out artifacts/screenshots
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.arch }}
+          path: artifacts/screenshots
+          if-no-files-found: warn
+          retention-days: 7
+
+  upgrade:
+    name: Install and update
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: upgrade
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: salter-win-x64
+          path: artifacts/release
+
+      # Installed copies must be able to update to this build, starting with the last release built on .NET.
+      - name: Update an installed 1.3.0
+        run: |
+          $base = 'https://github.com/tampleer981/salt.er/releases/download/v1.3.0'
+          Invoke-WebRequest "$base/Salt.er-win-x64-Setup.exe" -OutFile artifacts/old-setup.exe
+          $package = Get-Item artifacts/release/*-full.nupkg
+          cargo xtask upgrade --setup artifacts/old-setup.exe --package $package
+
+      - name: Install and uninstall this build
+        run: |
+          $setup = Get-Item artifacts/release/*-Setup.exe
+          cargo xtask upgrade --setup $setup

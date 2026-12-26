@@ -25,6 +25,6 @@
 ## Checklist
 
 - [ ] Tests added or updated
-- [ ] `dotnet format Salt.er.Portable.slnf --verify-no-changes` passes
+- [ ] `cargo clippy` and `cargo fmt --all --check` pass
 - [ ] `CHANGELOG.md` updated under `Unreleased`
 - [ ] Documentation updated
