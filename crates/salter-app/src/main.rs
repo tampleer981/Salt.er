@@ -1,5 +1,7 @@
 //! Salt.er: wallpapers from wallhaven.cc in the Windows notification area.
 #![windows_subsystem = "windows"]
+// The stand-in replaces the real connection.
+#![cfg_attr(feature = "mock", allow(dead_code))]
 #![cfg_attr(not(windows), allow(unused))]
 
 #[cfg(windows)]
