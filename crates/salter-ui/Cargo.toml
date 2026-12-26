@@ -1,0 +1,19 @@
+[package]
+name = "salter-ui"
+description = "The Salt.er flyout: layout, widgets, input and accessibility, drawn as a list of commands"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+accesskit.workspace = true
+salter-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
