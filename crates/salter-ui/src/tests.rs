@@ -528,6 +528,10 @@ fn screen_readers_see_and_use_the_same_controls() {
     let (nature, node) = find("Nature");
     let bounds = node.bounds().unwrap();
     assert_eq!(bounds.x0, f64::from(d.node("Nature").rect.x) * 2.0);
+    d.flyout.shell.toast.show("Hello", salter_core::model::ToastKind::Success, std::time::Instant::now());
+    d.frame();
+    let toast = d.flyout.access_tree(1.0).nodes.into_iter().find(|n| n.1.label() == Some("Hello"));
+    assert!(toast.unwrap().1.live().is_some(), "toasts are announced");
     assert!(find("Search wallpapers").1.supports_action(Action::SetValue));
     let search = find("Search wallpapers").0;
     let request = |action, target_node, data| ActionRequest { action, target_tree: TreeId::ROOT, target_node, data };

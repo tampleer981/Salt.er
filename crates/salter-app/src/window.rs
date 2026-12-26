@@ -148,7 +148,7 @@ impl Window {
                 style: if modern { WNDCLASS_STYLES(0) } else { CS_DROPSHADOW },
                 lpfnWndProc: Some(procedure),
                 hInstance: module().into(),
-                hIcon: LoadIconW(Some(module().into()), PCWSTR(1 as *const u16)).unwrap_or_default(),
+                hIcon: LoadIconW(Some(module().into()), PCWSTR(std::ptr::without_provenance(1))).unwrap_or_default(),
                 hCursor: arrow,
                 hbrBackground: HBRUSH::default(),
                 lpszClassName: CLASS,

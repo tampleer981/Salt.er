@@ -44,7 +44,8 @@ fn describe(node: &Node, scale: f64) -> accesskit::Node {
         Kind::Text | Kind::Handle => Role::Label,
     };
     let mut out = accesskit::Node::new(role);
-    if role == Role::Label || role == Role::Status {
+    if role == Role::Label {
+        // The text of a label is its value.
         out.set_value(node.name.as_str());
     } else {
         out.set_label(node.name.as_str());

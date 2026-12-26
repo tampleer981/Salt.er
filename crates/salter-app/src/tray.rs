@@ -17,7 +17,7 @@ use windows::core::{HSTRING, PCWSTR};
 
 const ID: u32 = 1;
 /// The icon's resource id; see build.rs.
-const ICON: PCWSTR = PCWSTR(2 as *const u16);
+const ICON: PCWSTR = PCWSTR(std::ptr::without_provenance(2));
 
 /// A choice in the tray menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

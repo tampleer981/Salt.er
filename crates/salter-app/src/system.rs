@@ -44,7 +44,7 @@ pub fn function(library: PCWSTR, name: PCSTR) -> Option<unsafe extern "system" f
 pub fn allow_dark_menus() {
     type SetPreferredAppMode = unsafe extern "system" fn(i32) -> i32;
     if build() >= 18362
-        && let Some(function) = function(w!("uxtheme.dll"), PCSTR(135 as *const u8))
+        && let Some(function) = function(w!("uxtheme.dll"), PCSTR(std::ptr::without_provenance(135)))
     {
         let set: SetPreferredAppMode = unsafe { std::mem::transmute(function) };
         unsafe { set(1) }; // Allow dark
