@@ -81,11 +81,21 @@ pub fn prepare() -> Result {
     }
     let minimize = "(New-Object -ComObject Shell.Application).MinimizeAll()";
     let _ = Command::new("powershell").args(["-NoProfile", "-Command", minimize]).status();
+    close_dialogs();
     if let Err(error) = fetch_wallpaper() {
         println!("Keeping the current wallpaper: {error}");
     }
     pause(1500);
     Ok(())
+}
+
+/// Closes message boxes of the system that would cover the desktop.
+fn close_dialogs() {
+    for _ in 0..10 {
+        let Ok(dialog) = (unsafe { FindWindowW(w!("#32770"), None) }) else { return };
+        let _ = unsafe { PostMessageW(Some(dialog), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        pause(300);
+    }
 }
 
 fn fetch_wallpaper() -> Result {
@@ -100,6 +110,7 @@ fn fetch_wallpaper() -> Result {
 
 /// Puts the wallpaper of the test back after the app has changed it.
 pub fn restore_wallpaper() {
+    close_dialogs();
     let file = wallpaper_file();
     if file.exists() {
         let mut path: Vec<u16> = HSTRING::from(file.as_path()).iter().copied().chain([0]).collect();

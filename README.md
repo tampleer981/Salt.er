@@ -21,7 +21,9 @@
 
 Salt.er lives in the notification area. Click the tray icon, pick a wallpaper,
 and it is on your desktop. There is no main window, no account and no
-background activity beyond the tray icon. It uses about 50–120 MB of RAM.
+background activity beyond the tray icon. It is one small program, written in
+Rust: about 45–80 MB of RAM while the flyout is open, a few megabytes while it
+is hidden.
 
 ## Features
 
@@ -66,9 +68,17 @@ Up to ten one-word tags are kept between sessions; remove one with its **×**.
 
 ### Preview and set
 
-Open a wallpaper to see it large, then set it on all displays or on one
-display. Hover a thumbnail and click **Set** to apply it without opening the
-preview. The image is downloaded at full resolution to your download folder.
+Point at a thumbnail and click **Set** to apply it right away, or open a
+wallpaper to see its tags and author first and to choose one display. The image
+is downloaded at full resolution to your download folder.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/feed-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/feed-light.png">
+    <img src="docs/assets/screenshots/feed-light.png" alt="The Set button on the wallpaper under the pointer" width="360">
+  </picture>
+</p>
 
 <p align="center">
   <picture>
@@ -116,7 +126,10 @@ ARM64.
 
 | Resource | Typical use |
 | --- | --- |
-| Memory | 50–120 MB (lower while the flyout is hidden, higher with thumbnails loaded) |
+| Download | About 1 MB portable, 9 MB with the installer |
+| Memory, flyout open | 45–80 MB, depending on how far you scroll; your graphics driver may add to it |
+| Memory, flyout hidden | 25 MB after sign-in, a few MB 20 seconds after the flyout was closed |
+| Processor | Nothing while hidden, next to nothing while open |
 
 ### Installer (recommended)
 
