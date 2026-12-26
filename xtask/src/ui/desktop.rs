@@ -1,0 +1,240 @@
+//! The desktop the test runs on: its settings, input and screenshots.
+
+use crate::Result;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RegSetKeyValueW};
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{BOOL, HSTRING, w};
+
+/// A rectangle on the screen, in physical pixels.
+#[derive(Debug, Clone, Copy)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    pub const fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
+        Self { x, y, w, h }
+    }
+}
+
+pub fn pause(millis: u64) {
+    std::thread::sleep(Duration::from_millis(millis));
+}
+
+pub fn screen() -> (i32, i32) {
+    unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) }
+}
+
+fn wallpaper_file() -> PathBuf {
+    std::env::temp_dir().join("salter-desktop.jpg")
+}
+
+/// Makes the desktop look like a typical one: Full HD, a wallpaper, transparency and animations.
+pub fn prepare() -> Result {
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let mode = DEVMODEW {
+            dmSize: size_of::<DEVMODEW>() as u16,
+            dmFields: DM_PELSWIDTH | DM_PELSHEIGHT,
+            dmPelsWidth: 1920,
+            dmPelsHeight: 1080,
+            ..Default::default()
+        };
+        let changed = ChangeDisplaySettingsW(Some(&mode), CDS_TYPE(0));
+        println!("Display: {:?} (0 means changed to 1920x1080), now {:?}", changed.0, screen());
+
+        let personalize = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        for (name, value) in [(w!("EnableTransparency"), 1u32), (w!("SystemUsesLightTheme"), 0)] {
+            let data = Some((&raw const value).cast());
+            let _ = RegSetKeyValueW(HKEY_CURRENT_USER, personalize, name, REG_DWORD.0, data, 4);
+        }
+        let theme = w!("ImmersiveColorSet");
+        let (wparam, lparam) = (WPARAM(0), LPARAM(theme.as_ptr() as isize));
+        // The taskbar only follows the second announcement on a machine that has just started.
+        for _ in 0..2 {
+            SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, wparam, lparam, SMTO_ABORTIFHUNG, 1000, None);
+            pause(1000);
+        }
+
+        for action in [SPI_SETCLIENTAREAANIMATION, SPI_SETUIEFFECTS] {
+            SystemParametersInfoW(action, 0, Some(std::ptr::dangling_mut()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)?;
+        }
+        let mut on = BOOL(0);
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), Default::default())?;
+        if !on.as_bool() {
+            return Err("animation effects could not be turned on".into());
+        }
+    }
+    // A fresh Windows 11 asks for its privacy settings on top of everything.
+    for name in ["WWAHost.exe", "UserOOBEBroker.exe", "CloudExperienceHostBroker.exe"] {
+        let _ = Command::new("taskkill").args(["/F", "/IM", name]).output();
+    }
+    let minimize = "(New-Object -ComObject Shell.Application).MinimizeAll()";
+    let _ = Command::new("powershell").args(["-NoProfile", "-Command", minimize]).status();
+    close_dialogs();
+    if let Err(error) = fetch_wallpaper() {
+        println!("Keeping the current wallpaper: {error}");
+    }
+    pause(1500);
+    Ok(())
+}
+
+/// Closes message boxes of the system that would cover the desktop.
+fn close_dialogs() {
+    for _ in 0..10 {
+        let Ok(dialog) = (unsafe { FindWindowW(w!("#32770"), None) }) else { return };
+        let _ = unsafe { PostMessageW(Some(dialog), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        pause(300);
+    }
+}
+
+fn fetch_wallpaper() -> Result {
+    let search = "https://wallhaven.cc/api/v1/search?q=landscape&categories=100&purity=100&sorting=toplist&topRange=1M&atleast=1920x1080&ratios=16x9";
+    let answer = Command::new("curl.exe").args(["-fsSL", "--max-time", "30", search]).output()?;
+    let json: serde_json::Value = serde_json::from_slice(&answer.stdout)?;
+    let url = json["data"][0]["path"].as_str().ok_or("the search found nothing")?;
+    let status =
+        Command::new("curl.exe").args(["-fsSL", "--max-time", "90", "-o"]).arg(wallpaper_file()).arg(url).status()?;
+    if status.success() { Ok(()) } else { Err(status.to_string().into()) }
+}
+
+/// Puts the wallpaper of the test back after the app has changed it.
+pub fn restore_wallpaper() {
+    close_dialogs();
+    let file = wallpaper_file();
+    if file.exists() {
+        let mut path: Vec<u16> = HSTRING::from(file.as_path()).iter().copied().chain([0]).collect();
+        let flags = SPIF_UPDATEINIFILE | SPIF_SENDCHANGE;
+        let _ = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, Some(path.as_mut_ptr().cast()), flags) };
+        pause(1500);
+    }
+}
+
+fn send(inputs: &[INPUT]) {
+    unsafe { SendInput(inputs, size_of::<INPUT>() as i32) };
+}
+
+fn mouse(flags: MOUSE_EVENT_FLAGS, data: i32) {
+    let mi = MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() };
+    send(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }]);
+}
+
+/// Moves the pointer in a few steps, as a hand would.
+pub fn move_to(x: i32, y: i32) {
+    let mut from = Default::default();
+    unsafe {
+        let _ = GetCursorPos(&mut from);
+        for i in 1..=6 {
+            let _ = SetCursorPos(from.x + (x - from.x) * i / 6, from.y + (y - from.y) * i / 6);
+            // A move of zero makes sure the window under the pointer hears about it.
+            mouse(MOUSEEVENTF_MOVE, 0);
+            pause(12);
+        }
+    }
+}
+
+pub fn click(x: i32, y: i32) {
+    move_to(x, y);
+    mouse(MOUSEEVENTF_LEFTDOWN, 0);
+    pause(40);
+    mouse(MOUSEEVENTF_LEFTUP, 0);
+}
+
+pub fn right_click(x: i32, y: i32) {
+    move_to(x, y);
+    mouse(MOUSEEVENTF_RIGHTDOWN, 0);
+    pause(40);
+    mouse(MOUSEEVENTF_RIGHTUP, 0);
+}
+
+/// Turns the wheel; negative notches scroll down.
+pub fn wheel(notches: i32) {
+    for _ in 0..notches.abs() {
+        mouse(MOUSEEVENTF_WHEEL, 120 * notches.signum());
+        pause(15);
+    }
+}
+
+fn key(code: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) {
+    let ki = KEYBDINPUT { wVk: code, wScan: scan, dwFlags: flags, ..Default::default() };
+    send(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }]);
+}
+
+/// Presses keys together and releases them.
+pub fn press(keys: &[VIRTUAL_KEY]) {
+    for code in keys {
+        key(*code, 0, KEYBD_EVENT_FLAGS(0));
+        pause(15);
+    }
+    for code in keys.iter().rev() {
+        key(*code, 0, KEYEVENTF_KEYUP);
+    }
+    pause(60);
+}
+
+pub fn type_text(text: &str) {
+    for unit in text.encode_utf16() {
+        key(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE);
+        key(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
+        pause(15);
+    }
+    pause(100);
+}
+
+/// Reads part of the screen as RGB.
+pub fn pixels(area: Rect) -> Result<Vec<u8>> {
+    let mut data = vec![0u8; (area.w * area.h * 4) as usize];
+    unsafe {
+        let screen = GetDC(None);
+        let memory = CreateCompatibleDC(Some(screen));
+        let bitmap = CreateCompatibleBitmap(screen, area.w, area.h);
+        let old = SelectObject(memory, bitmap.into());
+        let copied = BitBlt(memory, 0, 0, area.w, area.h, Some(screen), area.x, area.y, SRCCOPY | CAPTUREBLT);
+        SelectObject(memory, old);
+        let mut info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: area.w,
+                biHeight: -area.h,
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let pointer = Some(data.as_mut_ptr().cast());
+        let lines = GetDIBits(memory, bitmap, 0, area.h as u32, pointer, &mut info, DIB_RGB_COLORS);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(memory);
+        ReleaseDC(None, screen);
+        copied?;
+        if lines == 0 {
+            return Err("the screen could not be read".into());
+        }
+    }
+    Ok(data.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0]]).collect())
+}
+
+/// Saves part of the screen as a PNG file.
+pub fn capture(area: Rect, file: &Path) -> Result {
+    let (width, height) = screen();
+    let (x, y) = (area.x.max(0), area.y.max(0));
+    let area = Rect::new(x, y, (area.x + area.w).min(width) - x, (area.y + area.h).min(height) - y);
+    let data = pixels(area)?;
+    let mut encoder = png::Encoder::new(std::fs::File::create(file)?, area.w as u32, area.h as u32);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::High);
+    encoder.write_header()?.write_image_data(&data)?;
+    Ok(())
+}
