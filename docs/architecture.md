@@ -114,7 +114,9 @@ file names, fetched or opened in the browser (`wallhaven/json.rs`).
 
 A copy is portable when `portable.txt` sits next to the executable; see
 `paths.rs`. Folders inside a portable copy are stored relative to it, so the
-copy can be moved. `settings.json` never contains the API key.
+copy can be moved. `settings.json` never contains the API key. Windows itself
+keeps a scaled copy of the current wallpaper in the user's profile, and graphics
+drivers may keep a shader cache there; neither is under the app's control.
 
 ## The window
 

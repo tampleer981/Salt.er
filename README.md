@@ -148,9 +148,9 @@ its own, and run `Salter.App.exe`.
 
 A portable copy keeps everything inside that folder: settings, logs, the API key
 and downloaded wallpapers all go to `data`. It writes nothing to `AppData` or
-your other folders, so you can move it, carry it on a USB drive, or delete it
-without a trace. Keep `portable.txt` next to the program; it is what makes the
-copy portable.
+your other folders, so you can move it, carry it on a USB drive, or simply
+delete it (switch off **Start with Windows** first). Keep `portable.txt` next to
+the program; it is what makes the copy portable.
 
 It never updates itself. To update, replace `Salter.App.exe` with the one from a
 newer ZIP and keep `data`.
