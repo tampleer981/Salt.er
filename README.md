@@ -21,7 +21,9 @@
 
 Salt.er lives in the notification area. Click the tray icon, pick a wallpaper,
 and it is on your desktop. There is no main window, no account and no
-background activity beyond the tray icon. It uses about 50–120 MB of RAM.
+background activity beyond the tray icon. It is one small program, written in
+Rust: about 45–80 MB of RAM while the flyout is open, a few megabytes while it
+is hidden.
 
 ## Features
 
@@ -66,9 +68,17 @@ Up to ten one-word tags are kept between sessions; remove one with its **×**.
 
 ### Preview and set
 
-Open a wallpaper to see it large, then set it on all displays or on one
-display. Hover a thumbnail and click **Set** to apply it without opening the
-preview. The image is downloaded at full resolution to your download folder.
+Point at a thumbnail and click **Set** to apply it right away, or open a
+wallpaper to see its tags and author first and to choose one display. The image
+is downloaded at full resolution to your download folder.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/feed-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/feed-light.png">
+    <img src="docs/assets/screenshots/feed-light.png" alt="The Set button on the wallpaper under the pointer" width="360">
+  </picture>
+</p>
 
 <p align="center">
   <picture>
@@ -116,7 +126,10 @@ ARM64.
 
 | Resource | Typical use |
 | --- | --- |
-| Memory | 50–120 MB (lower while the flyout is hidden, higher with thumbnails loaded) |
+| Download | About 1 MB portable, 9 MB with the installer |
+| Memory, flyout open | 45–80 MB, depending on how far you scroll; your graphics driver may add to it |
+| Memory, flyout hidden | 25 MB after sign-in, a few MB 20 seconds after the flyout was closed |
+| Processor | Nothing while hidden, next to nothing while open |
 
 ### Installer (recommended)
 
@@ -130,8 +143,17 @@ The installed app updates itself (see [Updates](#updates)).
 ### Portable ZIP
 
 Download `Salt.er-<version>-win-<arch>-portable.zip` from
-[Releases](https://github.com/tampleer981/salt.er/releases), extract it anywhere, and
-run `Salter.App.exe`. The portable build never updates itself.
+[Releases](https://github.com/tampleer981/salt.er/releases), extract it into a folder of
+its own, and run `Salter.App.exe`.
+
+A portable copy keeps everything inside that folder: settings, logs, the API key
+and downloaded wallpapers all go to `data`. It writes nothing to `AppData` or
+your other folders, so you can move it, carry it on a USB drive, or simply
+delete it (switch off **Start with Windows** first). Keep `portable.txt` next to
+the program; it is what makes the copy portable.
+
+It never updates itself. To update, replace `Salter.App.exe` with the one from a
+newer ZIP and keep `data`.
 
 ### winget
 
@@ -172,21 +194,23 @@ check for updates.
 | <kbd>Esc</kbd> | Go back one level; at the feed, hide the flyout |
 | Hover a thumbnail, click **Set** | Set it as the wallpaper right away |
 | Click a thumbnail | Open the preview |
+| <kbd>Tab</kbd> and the arrow keys | Reach everything without a mouse |
 
 The flyout also closes when it loses focus. Choose **Exit** in the tray menu to
 quit.
 
 ## Configuration and data
 
-Salt.er keeps everything under `%LOCALAPPDATA%\Salt.er`:
+| Content | Installed | Portable |
+| --- | --- | --- |
+| Settings | `%LOCALAPPDATA%\Salt.er\settings.json` | `data\settings.json` |
+| Logs, the last 7 days | `%LOCALAPPDATA%\Salt.er\logs\` | `data\logs\` |
+| Wallpapers, by default | `%USERPROFILE%\Pictures\Salt.er\` | `data\wallpapers\` |
+| API key | Windows Credential Manager | `data\api-key.bin`, encrypted |
 
-| Path | Content |
-| --- | --- |
-| `settings.json` | Download folder, start with Windows, theme, content purity |
-| `logs\` | Daily log files, the last 7 days |
-
-Wallpapers are saved to `%USERPROFILE%\Pictures\Salt.er` by default, as
-`wallhaven-<id>.<ext>`. Change the folder in Settings.
+Wallpapers are saved as `wallhaven-<id>.<ext>`. Change the folder in Settings.
+**Start with Windows** adds one entry to your user's startup list, in a portable
+copy too, and removes it when you switch it off.
 
 ### API key
 
@@ -196,7 +220,8 @@ Sketchy and NSFW content; create one in your
 [wallhaven account settings](https://wallhaven.cc/settings/account), paste it
 into Settings, and choose the purity levels to include. The key is stored in
 Windows Credential Manager, never in `settings.json` or the logs, and is sent
-only to wallhaven.
+only to wallhaven. A portable copy encrypts it for your Windows account; on
+another computer you enter it again.
 
 wallhaven limits each user to 45 API requests per minute. Salt.er stays under
 that limit and honors `Retry-After` when wallhaven asks it to slow down.
@@ -221,8 +246,8 @@ Salt.er stays small on purpose. These are not planned:
 
 ## Building from source
 
-You need Windows 11, the .NET 10 SDK and the Windows application development
-tooling. See [docs/development.md](docs/development.md) for the build, test
+Salt.er is written in Rust. With [Rust](https://rustup.rs) and the Visual Studio
+C++ build tools installed, `cargo run -p salter-app` starts it. See [docs/development.md](docs/development.md) for the build, test
 and packaging commands, and [docs/architecture.md](docs/architecture.md) for
 how the code is organized.
 

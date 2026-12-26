@@ -6,44 +6,36 @@ the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Prerequisites
 
-- Windows 11 (the app itself targets Windows 10 2004 or later).
-- Visual Studio 2026 with the **Windows application development** workload, or
-  the .NET 10 SDK plus the Windows App SDK workload. `global.json` pins the SDK.
-
-The `Salter.Core` and `Salter.Presentation` projects and their tests also build
-on Linux and macOS. Only `Salter.App` needs Windows.
+- [Rust](https://rustup.rs). `rust-toolchain.toml` selects the version.
+- On Windows, the Visual Studio C++ build tools. The app runs on Windows 10
+  2004 or later; `salter-core`, `salter-ui` and their tests build anywhere.
 
 ## Build and test
 
-On any OS, build and test the portable projects through the solution filter:
-
 ```powershell
-dotnet test --solution Salt.er.Portable.slnf
-dotnet format Salt.er.Portable.slnf --verify-no-changes
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
 ```
 
-On Windows, build the app (x64 unless an architecture is given), or open
-`Salt.er.sln`, which contains every project:
+On Windows, run the app. The `mock` feature shows generated wallpapers without
+a connection:
 
 ```powershell
-dotnet build src/Salter.App/Salter.App.csproj
-dotnet build src/Salter.App/Salter.App.csproj -r win-arm64 -p:Platform=arm64
+cargo run -p salter-app
+cargo run -p salter-app --features mock
 ```
 
-To build the release files locally on Windows (installer, update feed, portable
-ZIP and `SHA256SUMS.txt` in `artifacts/releases/<arch>`), run the packaging
-script with PowerShell 7. It installs the Velopack CLI into `artifacts/tools`:
+To build the release files locally (installer, update feed, portable ZIP and
+`SHA256SUMS.txt` in `artifacts/releases/<arch>`), which also needs the .NET SDK
+for the Velopack command line:
 
 ```powershell
-pwsh build/pack.ps1 -Version 0.1.0-local -Arch x64
+cargo xtask pack --version 0.1.0-local --arch x64
 ```
 
-CI runs it for both architectures on every push. Releases are published by the
-release workflow when a `vX.Y.Z` tag is pushed.
-
-Tests use xUnit v3 on Microsoft.Testing.Platform, which is why the solution is
-passed with `--solution`. CI runs the same commands, with warnings treated as
-errors.
+CI does all of this for every push, and then uses the packaged app on real
+Windows machines. See [docs/development.md](docs/development.md).
 
 ## Proposing changes
 
@@ -63,14 +55,14 @@ errors.
 
 ## Code style
 
-Style is defined in `.editorconfig` and enforced by `dotnet format`. Nullable
-reference types are on and warnings are errors. User-facing text is English and
-lives in `Strings/en-US/Resources.resw`.
+`rustfmt` and Clippy decide the style, and warnings are errors in CI. Public
+items need a documentation comment. User-facing text is English and lives in
+`crates/salter-core/src/strings.rs`.
 
 ## Pull request checklist
 
-- [ ] Tests cover the change and `dotnet test --solution Salt.er.Portable.slnf` passes.
-- [ ] `dotnet format Salt.er.Portable.slnf --verify-no-changes` passes.
+- [ ] Tests cover the change and `cargo test --workspace` passes.
+- [ ] `cargo clippy` and `cargo fmt --all --check` pass.
 - [ ] `CHANGELOG.md` has an entry under `Unreleased` for user-visible changes.
 - [ ] Documentation is updated where behavior changed.
 - [ ] UI changes include a screenshot.

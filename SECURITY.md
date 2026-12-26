@@ -32,7 +32,8 @@ These are targets for a volunteer-maintained project, not guarantees.
 In scope:
 
 - Storage and handling of the wallhaven API key. The key is kept in Windows
-  Credential Manager, never in `settings.json` or the logs, and is sent only to
+  Credential Manager (a portable copy keeps it in a file encrypted for the
+  Windows user), never in `settings.json` or the logs, and is sent only to
   `wallhaven.cc` in the `X-API-Key` header.
 - Downloading and writing image files (path handling, file names, partial files).
 - The installer and update mechanism.
