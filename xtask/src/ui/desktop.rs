@@ -71,6 +71,10 @@ pub fn prepare() -> Result {
             return Err("animation effects could not be turned on".into());
         }
     }
+    // A fresh Windows 11 asks for its privacy settings on top of everything.
+    for name in ["WWAHost.exe", "UserOOBEBroker.exe", "CloudExperienceHostBroker.exe"] {
+        let _ = Command::new("taskkill").args(["/F", "/IM", name]).output();
+    }
     let minimize = "(New-Object -ComObject Shell.Application).MinimizeAll()";
     let _ = Command::new("powershell").args(["-NoProfile", "-Command", minimize]).status();
     if let Err(error) = fetch_wallpaper() {

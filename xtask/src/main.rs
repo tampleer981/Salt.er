@@ -3,8 +3,6 @@
 
 mod pack;
 #[cfg(windows)]
-mod probe;
-#[cfg(windows)]
 mod ui;
 #[cfg(windows)]
 mod upgrade;
@@ -37,8 +35,6 @@ fn main() -> ExitCode {
             Some(app) => ui::run(&app, &option("--out").unwrap_or_else(|| "docs/assets/screenshots".into())),
             None => Err(USAGE.into()),
         },
-        #[cfg(windows)]
-        Some("probe") => probe::run("probe"),
         #[cfg(windows)]
         Some("upgrade") => match option("--setup") {
             Some(setup) => upgrade::run(&setup, option("--package").as_deref()),

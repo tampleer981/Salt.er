@@ -65,7 +65,11 @@ impl App {
     /// Starts the app with its acrylic even if this machine has no graphics card.
     pub fn start_with_acrylic(&mut self) -> Result {
         self.process = Some(self.command(&[]).env("SALTER_FORCE_ACRYLIC", "1").spawn()?);
-        self.wait("the flyout to open", |app| Ok(app.is_visible()))
+        self.wait("the flyout to open", |app| Ok(app.is_visible()))?;
+        if self.log().contains("acrylic backdrop is not available") {
+            return Err("Windows refused the acrylic backdrop".into());
+        }
+        Ok(())
     }
 
     /// Starts the executable again while the app runs; that process must end by itself.

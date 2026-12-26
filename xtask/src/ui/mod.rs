@@ -10,8 +10,8 @@ mod desktop;
 use crate::Result;
 pub use app::starts_at_sign_in;
 use app::{App, Element};
+use desktop::Rect;
 pub use desktop::pause;
-pub use desktop::{Rect, capture, prepare, restore_wallpaper};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,8 +20,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 /// The space captured around the flyout, for its shadow.
 const AROUND: i32 = 14;
 
-const CAPTIONS: [(&str, &str); 8] = [
-    ("acrylic", "The translucent flyout over a wallpaper."),
+const CAPTIONS: [(&str, &str); 7] = [
     ("hero", "Salt.er opens as a Windows 11 flyout above the tray."),
     ("feed", "The feed with the Set button shown on the wallpaper under the pointer."),
     ("genre", "Genre pills, sort tabs and the Nature genre selected."),
@@ -301,10 +300,9 @@ impl Session {
         self.app.expect_idle("hidden")?;
         self.app.exit_from_tray()?;
 
-        // Hosted machines have no graphics card, so the acrylic is off there; make sure that it works, too.
+        // Hosted machines have no graphics card, so the acrylic is off there. Windows cannot show it on them either,
+        // but it must at least accept it.
         self.app.start_with_acrylic()?;
-        self.app.wait_for_images()?;
-        self.app.rest_pointer()?;
-        self.capture("acrylic")
+        self.app.wait_for_images()
     }
 }

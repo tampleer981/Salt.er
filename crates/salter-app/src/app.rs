@@ -340,7 +340,8 @@ impl App {
 
     /// Reads the system's settings again.
     fn apply_appearance(&mut self) {
-        let capable = self.renderer.has_composition() && (!self.renderer.is_software() || system::force_acrylic());
+        let fast = !self.renderer.is_software() && self.composition.as_ref().is_some_and(Composition::is_fast);
+        let capable = self.renderer.has_composition() && (fast || system::force_acrylic());
         let mut look = system::appearance(self.flyout.shell.preferences.theme(), capable);
         self.show_backdrop(&mut look);
         self.window.set_theme(&look.theme, look.acrylic);

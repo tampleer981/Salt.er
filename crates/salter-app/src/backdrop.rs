@@ -14,7 +14,8 @@ use windows::Graphics::Effects::{
 use windows::System::DispatcherQueueController;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    CompositionBrush, CompositionEffectSourceParameter, Compositor, ContainerVisual, SpriteVisual,
+    CompositionBrush, CompositionCapabilities, CompositionEffectSourceParameter, Compositor, ContainerVisual,
+    SpriteVisual,
 };
 use windows::Win32::Foundation::{E_BOUNDS, E_NOTIMPL, HWND};
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_BLEND_MODE, D2D1_BLEND_MODE_COLOR, D2D1_BLEND_MODE_LUMINOSITY};
@@ -78,6 +79,12 @@ impl Composition {
             DispatcherQueueController::from_abi(queue)?
         };
         Ok(Self { compositor: Compositor::new()?, _queue: queue })
+    }
+
+    /// Whether the graphics card is quick enough for acrylic. Without one Windows blurs nothing at all and the
+    /// backdrop would be black.
+    pub fn is_fast(&self) -> bool {
+        CompositionCapabilities::GetForCurrentView().and_then(|c| c.AreEffectsFast()).unwrap_or(true)
     }
 
     /// Shows a swap chain in a window, above an optional backdrop.
