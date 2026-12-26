@@ -7,6 +7,12 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # These follow Velopack and AccessKit, which share the types of the same versions.
+    ignore:
+      - dependency-name: windows
+      - dependency-name: windows-core
+      - dependency-name: windows-numerics
+      - dependency-name: zip
 
   - package-ecosystem: github-actions
     directory: /
