@@ -4,7 +4,7 @@ use crate::Result;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RegSetKeyValueW};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
@@ -120,8 +120,40 @@ pub fn restore_wallpaper() {
     }
 }
 
+/// Describes a window by its title, class and process.
+fn describe(window: HWND) -> String {
+    let (mut title, mut class, mut process) = ([0u16; 128], [0u16; 128], 0);
+    unsafe {
+        let title_length = GetWindowTextW(window, &mut title) as usize;
+        let class_length = GetClassNameW(window, &mut class) as usize;
+        GetWindowThreadProcessId(window, Some(&mut process));
+        let text = |units: &[u16]| String::from_utf16_lossy(units);
+        format!("'{}' ({}, process {process})", text(&title[..title_length]), text(&class[..class_length]))
+    }
+}
+
+/// Tells a stuck app from a desktop that does not accept input: where the pointer is, what is under it, which
+/// window has the focus, and whether `window` still answers.
+pub fn report_input(window: Option<HWND>) {
+    let mut at = Default::default();
+    unsafe {
+        let pointer = GetCursorPos(&mut at);
+        println!("pointer: {pointer:?} at ({}, {}) over {}", at.x, at.y, describe(WindowFromPoint(at)));
+        println!("foreground: {}", describe(GetForegroundWindow()));
+        // On the secure desktop, for example while the screen is locked, this is refused.
+        println!("moving the pointer: {:?}", SetCursorPos(at.x, at.y));
+        if let Some(window) = window {
+            let answer = SendMessageTimeoutW(window, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 3000, None);
+            println!("the app {}", if answer.0 == 0 { "DOES NOT ANSWER" } else { "answers" });
+        }
+    }
+}
+
 fn send(inputs: &[INPUT]) {
-    unsafe { SendInput(inputs, size_of::<INPUT>() as i32) };
+    let sent = unsafe { SendInput(inputs, size_of::<INPUT>() as i32) };
+    if sent as usize != inputs.len() {
+        println!("  Windows refused the input: {}", std::io::Error::last_os_error());
+    }
 }
 
 fn mouse(flags: MOUSE_EVENT_FLAGS, data: i32) {

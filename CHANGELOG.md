@@ -24,7 +24,7 @@ themselves and keep their settings and API key.
 
 ### Changed
 
-- The portable ZIP is about 1 MB instead of 89 MB and the installer about 9 MB
+- The portable ZIP is about 1 MB instead of 89 MB and the installer about 11 MB
   instead of 98 MB. Memory use is well below that of 1.3.0, and a hidden flyout
   releases its images after 20 seconds.
 - Nothing is drawn while nothing changes, so an open flyout costs no processor

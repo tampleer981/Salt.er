@@ -327,6 +327,7 @@ impl App {
     /// Prints the log and saves the whole screen.
     pub fn diagnose(&mut self, out: &Path) {
         println!("---- app log\n{}----", self.log());
+        desktop::report_input(self.handle());
         let folder = out.join("diagnostics");
         let (w, h) = desktop::screen();
         let _ = fs::create_dir_all(&folder);
