@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["crates/salter-core", "crates/salter-ui", "crates/salter-app", "xtask"]
+
+[workspace.package]
+# Development builds; the release workflow passes the real version (see docs/releasing.md).
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/tampleer981/salt.er"
+publish = false
+
+[workspace.dependencies]
+salter-core = { path = "crates/salter-core" }
+salter-ui = { path = "crates/salter-ui" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+accesskit = "0.25"
+accesskit_windows = "0.35"
+velopack = { version = "=1.2.161", features = ["public-utils"] }
+windows = "0.62"
+windows-core = "0.62"
+windows-numerics = "0.3"
+log = { version = "0.4", features = ["std"] }
+tempfile = "3"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+type_complexity = "allow"
+undocumented_unsafe_blocks = "allow"
+
+# Small and self-contained: one executable without a runtime.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+# Dependencies stay fast in development builds; decoding and scrolling would crawl otherwise.
+[profile.dev.package."*"]
+opt-level = 2
