@@ -30,9 +30,23 @@ jobs:
       - name: Verify formatting
         run: cargo fmt --all --check
 
-      # The app itself is only checked on Windows; the rest runs anywhere.
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+  # The app itself is empty on other systems.
+  test-windows:
+    name: Test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Test
         run: cargo test --workspace --locked
@@ -54,13 +68,6 @@ jobs:
       - name: Add the compile target
         if: matrix.arch == 'arm64'
         run: rustup target add aarch64-pc-windows-msvc
-
-      - name: Lint and test on Windows
-        if: matrix.arch == 'x64'
-        run: |
-          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --workspace --locked
 
       # The same release files a release would have, so packaging breaks show up on every push.
       - name: Build and package

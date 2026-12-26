@@ -60,7 +60,11 @@ pub fn prepare() -> Result {
         }
         let theme = w!("ImmersiveColorSet");
         let (wparam, lparam) = (WPARAM(0), LPARAM(theme.as_ptr() as isize));
-        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, wparam, lparam, SMTO_ABORTIFHUNG, 1000, None);
+        // The taskbar only follows the second announcement on a machine that has just started.
+        for _ in 0..2 {
+            SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, wparam, lparam, SMTO_ABORTIFHUNG, 1000, None);
+            pause(1000);
+        }
 
         for action in [SPI_SETCLIENTAREAANIMATION, SPI_SETUIEFFECTS] {
             SystemParametersInfoW(action, 0, Some(std::ptr::dangling_mut()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)?;
