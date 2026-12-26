@@ -15,7 +15,7 @@ use windows::Win32::System::ProcessStatus::{
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
 use windows::Win32::System::Threading::GetProcessTimes;
 use windows::Win32::UI::Accessibility::*;
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_RETURN, VK_UP};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_RETURN, VK_UP};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetForegroundWindow, GetWindowRect, IsWindowVisible, PostMessageW, WM_APP, WM_CLOSE, WM_CONTEXTMENU,
 };
@@ -233,13 +233,26 @@ impl App {
         Err("the wallpapers never stopped changing".into())
     }
 
-    pub fn wait_for_dialog(&mut self) -> Result {
-        self.wait("the folder picker", |app| {
+    /// Waits for the folder picker and cancels it.
+    pub fn cancel_dialog(&mut self) -> Result {
+        let dialog = || {
             let front = unsafe { GetForegroundWindow() };
-            Ok(app.handle() != Some(front) && app.is_visible())
-        })?;
-        pause(1500);
-        self.check("with the folder picker open")
+            let found = unsafe { FindWindowW(w!("#32770"), None) }.ok();
+            found == Some(front) && unsafe { IsWindowVisible(front) }.as_bool()
+        };
+        self.wait("the folder picker", |_| Ok(dialog()))?;
+        // It fills itself before it listens to the keyboard.
+        pause(2500);
+        if !self.is_visible() {
+            return Err("the folder picker hid the flyout".into());
+        }
+        self.wait("the folder picker to close", |_| {
+            if dialog() {
+                desktop::press(&[VK_ESCAPE]);
+                pause(500);
+            }
+            Ok(!dialog())
+        })
     }
 
     /// Takes the focus and the pointer off every control, so none is highlighted in a screenshot.

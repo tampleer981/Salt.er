@@ -255,8 +255,7 @@ impl Session {
         self.app.expect_file("api-key.bin", false)?;
 
         self.app.find("Change")?.click()?;
-        self.app.wait_for_dialog()?;
-        desktop::press(&[VK_ESCAPE]);
+        self.app.cancel_dialog()?;
         self.app.find("Change").map_err(|_| "the flyout did not survive the folder picker")?;
 
         self.app.find("Sketchy")?.hover()?;
