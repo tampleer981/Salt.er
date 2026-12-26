@@ -65,6 +65,8 @@ pub struct App {
     /// Whether a frame is needed, and when the next one is due otherwise.
     dirty: bool,
     wake: Option<Instant>,
+    /// Whether the flyout is shown, or about to be; a hidden one draws nothing.
+    shown: bool,
     hidden_at: Option<Instant>,
     auto_hidden_at: Option<Instant>,
     released: bool,
@@ -121,6 +123,7 @@ impl App {
             scale: 1.0,
             dirty: false,
             wake: None,
+            shown: false,
             hidden_at: None,
             auto_hidden_at: None,
             released: true,
@@ -280,8 +283,10 @@ impl App {
 
     /// Shows the flyout next to the tray.
     pub fn show(&mut self) {
+        self.shown = true;
         self.hidden_at = None;
         self.released = false;
+        self.failures = 0;
         self.apply_appearance();
         self.place();
         if !self.window.is_visible() {
@@ -297,6 +302,7 @@ impl App {
 
     fn hide(&mut self) {
         if self.window.is_visible() {
+            self.shown = false;
             self.window.hide();
             self.flyout.hidden();
             self.hidden_at = Some(Instant::now());
@@ -314,6 +320,8 @@ impl App {
             }
         };
         let Some((bounds, work, scale)) = describe(monitor) else { return };
+        // The accessibility setting for larger text enlarges the whole flyout, as far as the screen allows.
+        let scale = (scale * system::text_scale()).min((work.width as f32 / (WIDTH + 2.0 * MARGIN)).max(scale));
         let pixels = |v: f32| (v * scale).round() as i32;
         let r = place_flyout(bounds, work, pixels(WIDTH), pixels(HEIGHT), pixels(MARGIN));
         self.window.place(r.x, r.y, r.width, r.height);
@@ -352,7 +360,8 @@ impl App {
     /// Draws a frame if one is due. Returns how long nothing needs to happen; `None` means until the next message.
     fn frame(&mut self) -> Option<Duration> {
         let now = Instant::now();
-        if !self.window.is_visible() && !self.dirty {
+        if !self.shown {
+            self.dirty = false;
             return self.release(now);
         }
         if let Some(due) = self.wake.filter(|_| !self.dirty)
@@ -365,9 +374,6 @@ impl App {
         }
         self.dirty = false;
         self.wake = None;
-        if self.hidden_at.is_some() {
-            return self.release(now);
-        }
 
         let theme = self.flyout.shell.preferences.theme();
         let (width, height) = self.renderer_size();

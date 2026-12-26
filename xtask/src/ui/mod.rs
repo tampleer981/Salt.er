@@ -20,7 +20,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 /// The space captured around the flyout, for its shadow.
 const AROUND: i32 = 14;
 
-const CAPTIONS: [(&str, &str); 7] = [
+const CAPTIONS: [(&str, &str); 8] = [
+    ("acrylic", "The translucent flyout over a wallpaper."),
     ("hero", "Salt.er opens as a Windows 11 flyout above the tray."),
     ("feed", "The feed with the Set button shown on the wallpaper under the pointer."),
     ("genre", "Genre pills, sort tabs and the Nature genre selected."),
@@ -67,9 +68,12 @@ pub fn run(exe: &str, out: &str) -> Result {
 
 impl Session {
     fn all(&mut self) -> Result {
-        self.app.start(&[])?;
+        self.app.start_in_background()?;
+        self.app.launch_again(&[])?;
+        self.app.wait("the flyout to open", |app| Ok(app.is_visible()))?;
         self.app.wait_for_images()?;
         self.app.report_memory("open");
+        self.app.expect_idle("open")?;
         self.screens()?;
         self.feed_controls()?;
         self.keyboard()?;
@@ -294,6 +298,13 @@ impl Session {
         pause(24_000);
         self.app.check("while hidden")?;
         self.app.report_memory("hidden");
-        Ok(())
+        self.app.expect_idle("hidden")?;
+        self.app.exit_from_tray()?;
+
+        // Hosted machines have no graphics card, so the acrylic is off there; make sure that it works, too.
+        self.app.start_with_acrylic()?;
+        self.app.wait_for_images()?;
+        self.app.rest_pointer()?;
+        self.capture("acrylic")
     }
 }

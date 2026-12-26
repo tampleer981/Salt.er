@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
+Salt.er is rewritten in Rust. It looks and works as before, but it is one small
+program without .NET or the Windows App SDK. Installed copies update by
+themselves and keep their settings and API key.
+
+### Added
+
+- A truly portable ZIP: settings, logs, the API key and downloaded wallpapers
+  stay in the `data` folder next to the program, and nothing is written to
+  `AppData`. The folder can be moved to another place or computer.
+- Tags in the preview can be reached with the keyboard, and their menu opens
+  with Enter.
+- The version is shown in Settings, under About.
+
+### Changed
+
+- The portable ZIP is about 1 MB instead of 89 MB and the installer about 9 MB
+  instead of 98 MB. Memory use is well below that of 1.3.0, and a hidden flyout
+  releases its images after 20 seconds.
+- Nothing is drawn while nothing changes, so an open flyout costs no processor
+  time either.
+- Thumbnails are kept in memory only, not in the system's web cache.
+
+### Fixed
+
+- Light pixels in the rim of the flyout. Windows alone now rounds the window
+  and draws its outline, instead of two outlines that never quite matched.
+- A portable copy no longer writes to `%LOCALAPPDATA%\Salt.er`.
+
+### Moving a portable copy from 1.x
+
+Earlier portable copies kept their settings in `%LOCALAPPDATA%\Salt.er`. To take
+them along, copy `settings.json` from there into the new `data` folder. Enter an
+API key again in Settings.
+
 ## [1.3.0] - 2026-11-28
 
 ### Changed
@@ -94,7 +130,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unsigned installer, portable ZIP and SHA-256 checksums for x64 and ARM64, with automatic updates for
   installed copies.
 
-[Unreleased]: https://github.com/tampleer981/salt.er/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/tampleer981/salt.er/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/tampleer981/salt.er/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/tampleer981/salt.er/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/tampleer981/salt.er/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/tampleer981/salt.er/compare/v1.0.0...v1.1.0

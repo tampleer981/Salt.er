@@ -7,15 +7,17 @@ use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
-use windows::Win32::Foundation::{HANDLE, HWND, RECT};
+use windows::Win32::Foundation::{FILETIME, HANDLE, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
 use windows::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+use windows::Win32::System::Threading::GetProcessTimes;
 use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_RETURN, VK_UP};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetForegroundWindow, GetWindowRect, IsWindowVisible, PostMessageW, WM_CLOSE,
+    FindWindowW, GetForegroundWindow, GetWindowRect, IsWindowVisible, PostMessageW, WM_APP, WM_CLOSE, WM_CONTEXTMENU,
 };
 use windows::core::{BSTR, Interface, w};
 
@@ -50,9 +52,19 @@ impl App {
         command
     }
 
-    /// Starts the app and waits for its window.
-    pub fn start(&mut self, args: &[&str]) -> Result {
-        self.process = Some(self.command(args).spawn()?);
+    /// Starts the app as Windows does at sign-in: with its icon only.
+    pub fn start_in_background(&mut self) -> Result {
+        self.process = Some(self.command(&["--background"]).spawn()?);
+        self.wait("the app to start", |app| Ok(app.log().contains("Salt.er started (background: true")))?;
+        pause(1500);
+        self.report_memory("started in the background");
+        self.expect_idle("waiting in the tray")?;
+        if self.is_visible() { Err("a background start opened the flyout".into()) } else { Ok(()) }
+    }
+
+    /// Starts the app with its acrylic even if this machine has no graphics card.
+    pub fn start_with_acrylic(&mut self) -> Result {
+        self.process = Some(self.command(&[]).env("SALTER_FORCE_ACRYLIC", "1").spawn()?);
         self.wait("the flyout to open", |app| Ok(app.is_visible()))
     }
 
@@ -67,6 +79,26 @@ impl App {
         }
         let _ = second.kill();
         Err("a second launch kept running".into())
+    }
+
+    /// Chooses Exit in the menu of the tray icon and waits for the app to end.
+    pub fn exit_from_tray(&mut self) -> Result {
+        const WM_TRAY: u32 = WM_APP + 2;
+        let window = self.handle().ok_or("the app has no window")?;
+        // The icon may be hidden in the overflow, so its message is sent directly; the menu is real.
+        unsafe { PostMessageW(Some(window), WM_TRAY, WPARAM(0), LPARAM(WM_CONTEXTMENU as isize))? };
+        pause(1200);
+        desktop::press(&[VK_UP]);
+        desktop::press(&[VK_RETURN]);
+        let mut process = self.process.take().ok_or("the app does not run")?;
+        for _ in 0..100 {
+            if let Some(status) = process.try_wait()? {
+                return if status.success() { Ok(()) } else { Err(format!("Exit ended the app with {status}").into()) };
+            }
+            pause(100);
+        }
+        let _ = process.kill();
+        Err("Exit in the tray menu did not end the app".into())
     }
 
     /// Ends the app.
@@ -223,6 +255,31 @@ impl App {
     pub fn expect_file(&mut self, name: &str, exists: bool) -> Result {
         let file = self.folder.join("data").join(name);
         self.wait(&format!("{name} to exist: {exists}"), |_| Ok(file.exists() == exists))
+    }
+
+    /// The processor time used so far.
+    fn processor_time(&self) -> Duration {
+        let Some(process) = &self.process else { return Duration::ZERO };
+        let (mut created, mut ended) = (FILETIME::default(), FILETIME::default());
+        let (mut kernel, mut user) = (FILETIME::default(), FILETIME::default());
+        let handle = HANDLE(process.as_raw_handle());
+        let _ = unsafe { GetProcessTimes(handle, &mut created, &mut ended, &mut kernel, &mut user) };
+        let ticks = |t: FILETIME| u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime);
+        Duration::from_nanos((ticks(kernel) + ticks(user)) * 100)
+    }
+
+    /// Fails if the app keeps the processor busy although nothing happens.
+    pub fn expect_idle(&self, state: &str) -> Result {
+        let before = self.processor_time();
+        pause(3000);
+        let used = self.processor_time().saturating_sub(before);
+        println!("  processor time, {state}: {} ms in 3 s", used.as_millis());
+        // A blinking caret is all there is to draw.
+        if used > Duration::from_millis(300) {
+            Err(format!("the app is busy while {state}: {used:?}").into())
+        } else {
+            Ok(())
+        }
     }
 
     pub fn report_memory(&self, state: &str) {

@@ -130,8 +130,17 @@ The installed app updates itself (see [Updates](#updates)).
 ### Portable ZIP
 
 Download `Salt.er-<version>-win-<arch>-portable.zip` from
-[Releases](https://github.com/tampleer981/salt.er/releases), extract it anywhere, and
-run `Salter.App.exe`. The portable build never updates itself.
+[Releases](https://github.com/tampleer981/salt.er/releases), extract it into a folder of
+its own, and run `Salter.App.exe`.
+
+A portable copy keeps everything inside that folder: settings, logs, the API key
+and downloaded wallpapers all go to `data`. It writes nothing to `AppData` or
+your other folders, so you can move it, carry it on a USB drive, or delete it
+without a trace. Keep `portable.txt` next to the program; it is what makes the
+copy portable.
+
+It never updates itself. To update, replace `Salter.App.exe` with the one from a
+newer ZIP and keep `data`.
 
 ### winget
 
@@ -172,21 +181,23 @@ check for updates.
 | <kbd>Esc</kbd> | Go back one level; at the feed, hide the flyout |
 | Hover a thumbnail, click **Set** | Set it as the wallpaper right away |
 | Click a thumbnail | Open the preview |
+| <kbd>Tab</kbd> and the arrow keys | Reach everything without a mouse |
 
 The flyout also closes when it loses focus. Choose **Exit** in the tray menu to
 quit.
 
 ## Configuration and data
 
-Salt.er keeps everything under `%LOCALAPPDATA%\Salt.er`:
+| Content | Installed | Portable |
+| --- | --- | --- |
+| Settings | `%LOCALAPPDATA%\Salt.er\settings.json` | `data\settings.json` |
+| Logs, the last 7 days | `%LOCALAPPDATA%\Salt.er\logs\` | `data\logs\` |
+| Wallpapers, by default | `%USERPROFILE%\Pictures\Salt.er\` | `data\wallpapers\` |
+| API key | Windows Credential Manager | `data\api-key.bin`, encrypted |
 
-| Path | Content |
-| --- | --- |
-| `settings.json` | Download folder, start with Windows, theme, content purity |
-| `logs\` | Daily log files, the last 7 days |
-
-Wallpapers are saved to `%USERPROFILE%\Pictures\Salt.er` by default, as
-`wallhaven-<id>.<ext>`. Change the folder in Settings.
+Wallpapers are saved as `wallhaven-<id>.<ext>`. Change the folder in Settings.
+**Start with Windows** adds one entry to your user's startup list, in a portable
+copy too, and removes it when you switch it off.
 
 ### API key
 
@@ -196,7 +207,8 @@ Sketchy and NSFW content; create one in your
 [wallhaven account settings](https://wallhaven.cc/settings/account), paste it
 into Settings, and choose the purity levels to include. The key is stored in
 Windows Credential Manager, never in `settings.json` or the logs, and is sent
-only to wallhaven.
+only to wallhaven. A portable copy encrypts it for your Windows account; on
+another computer you enter it again.
 
 wallhaven limits each user to 45 API requests per minute. Salt.er stays under
 that limit and honors `Retry-After` when wallhaven asks it to slow down.
@@ -221,8 +233,8 @@ Salt.er stays small on purpose. These are not planned:
 
 ## Building from source
 
-You need Windows 11, the .NET 10 SDK and the Windows application development
-tooling. See [docs/development.md](docs/development.md) for the build, test
+Salt.er is written in Rust. With [Rust](https://rustup.rs) and the Visual Studio
+C++ build tools installed, `cargo run -p salter-app` starts it. See [docs/development.md](docs/development.md) for the build, test
 and packaging commands, and [docs/architecture.md](docs/architecture.md) for
 how the code is organized.
 

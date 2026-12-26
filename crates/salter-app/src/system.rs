@@ -103,6 +103,11 @@ fn accent() -> windows::core::Result<Accent> {
     })
 }
 
+/// How much larger than usual the user wants texts, from 1 to 2.25.
+pub fn text_scale() -> f32 {
+    UISettings::new().and_then(|settings| settings.TextScaleFactor()).map_or(1.0, |f| (f as f32).clamp(1.0, 2.25))
+}
+
 /// Whether transparency is welcome: turned on in the settings, and no battery saver or remote session.
 fn transparency() -> bool {
     // Lets the screenshot run check the acrylic on machines without a graphics card.
