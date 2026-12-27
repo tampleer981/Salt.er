@@ -22,7 +22,7 @@
 Salt.er lives in the notification area. Click the tray icon, pick a wallpaper,
 and it is on your desktop. There is no main window, no account and no
 background activity beyond the tray icon. It is one small program, written in
-Rust: about 45–80 MB of RAM while the flyout is open, a few megabytes while it
+Rust: about 45–90 MB of RAM while the flyout is open, a few megabytes while it
 is hidden.
 
 ## Features
@@ -127,7 +127,7 @@ ARM64.
 | Resource | Typical use |
 | --- | --- |
 | Download | About 1 MB portable, 11 MB with the installer |
-| Memory, flyout open | 45–80 MB, depending on how far you scroll; your graphics driver may add to it |
+| Memory, flyout open | 45–90 MB, depending on how far you scroll; your graphics driver may add to it |
 | Memory, flyout hidden | 25 MB after sign-in, a few MB 20 seconds after the flyout was closed |
 | Processor | Nothing while hidden, next to nothing while open |
 
