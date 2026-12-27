@@ -41,6 +41,7 @@ struct Session {
 pub fn run(exe: &str, out: &str) -> Result {
     let out = PathBuf::from(out);
     fs::create_dir_all(&out)?;
+    desktop::start_watchdog();
     desktop::prepare()?;
     let folder = std::env::temp_dir().join("salter-ui-test");
     let _ = fs::remove_dir_all(&folder);
