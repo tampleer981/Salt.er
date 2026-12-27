@@ -3,10 +3,12 @@
 use crate::Result;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
 use std::time::Duration;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RegSetKeyValueW};
+use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -132,6 +134,54 @@ fn describe(window: HWND) -> String {
     }
 }
 
+/// The windows that came to the front since the last [`start_watching`], and whether each one is a stranger.
+static FRONT: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
+
+unsafe extern "system" fn front_changed(_: HWINEVENTHOOK, _: u32, window: HWND, _: i32, _: i32, _: u32, _: u32) {
+    let about = describe(window);
+    // The app itself, and the desktop, which takes over when the flyout hides.
+    let expected =
+        ["(Salt.er.Flyout", "(#32768", "(Progman", "(WorkerW", "(Shell_TrayWnd", "(TopLevelWindowForOverflow"];
+    let own = own_process(window) || expected.iter().any(|class| about.contains(class));
+    if let Ok(mut front) = FRONT.lock() {
+        front.push((about, !own));
+    }
+}
+
+/// Whether a window belongs to the app under test, such as its folder picker.
+fn own_process(window: HWND) -> bool {
+    let (mut own, mut other) = (0, 0);
+    unsafe {
+        if let Ok(flyout) = FindWindowW(w!("Salt.er.Flyout"), None) {
+            GetWindowThreadProcessId(flyout, Some(&mut own));
+        }
+        GetWindowThreadProcessId(window, Some(&mut other));
+    }
+    own != 0 && own == other
+}
+
+/// Starts to note every window that comes to the front.
+pub fn watch_front() {
+    std::thread::spawn(|| unsafe {
+        let (event, flags) = (EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT);
+        SetWinEventHook(event, event, None, Some(front_changed), 0, 0, flags);
+        let mut message = MSG::default();
+        while GetMessageW(&mut message, None, 0, 0).as_bool() {
+            DispatchMessageW(&message);
+        }
+    });
+}
+
+/// Forgets the windows noted so far.
+pub fn start_watching() {
+    FRONT.lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
+/// The first window of another program that came to the front. The flyout closes then, as it should.
+pub fn intruder() -> Option<String> {
+    FRONT.lock().ok()?.iter().find(|(_, stranger)| *stranger).map(|(about, _)| about.clone())
+}
+
 /// Tells a stuck app from a desktop that does not accept input: where the pointer is, what is under it, which
 /// window has the focus, and whether `window` still answers.
 pub fn report_input(window: Option<HWND>) {
@@ -140,6 +190,7 @@ pub fn report_input(window: Option<HWND>) {
         let pointer = GetCursorPos(&mut at);
         println!("pointer: {pointer:?} at ({}, {}) over {}", at.x, at.y, describe(WindowFromPoint(at)));
         println!("foreground: {}", describe(GetForegroundWindow()));
+        println!("windows that came to the front: {:#?}", FRONT.lock().map(|f| f.clone()).unwrap_or_default());
         // On the secure desktop, for example while the screen is locked, this is refused.
         println!("moving the pointer: {:?}", SetCursorPos(at.x, at.y));
         if let Some(window) = window {
