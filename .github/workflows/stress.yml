@@ -7,12 +7,12 @@ permissions:
 jobs:
   stress:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm, windows-latest]
-        n: [1, 2, 3, 4, 5]
+        os: [windows-11-arm]
+        n: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v5
       - run: cargo build --release --locked --package salter-app

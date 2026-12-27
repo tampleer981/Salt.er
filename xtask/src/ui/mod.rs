@@ -46,18 +46,33 @@ pub fn run(exe: &str, out: &str) -> Result {
     let _ = fs::remove_dir_all(&folder);
     let before = app::profile_files();
 
+    desktop::watch_front();
     let mut captured = Vec::new();
     for theme in ["Dark", "Light"] {
-        desktop::restore_wallpaper();
-        let app = App::install(Path::new(exe), &folder.join(theme), theme)?;
-        let mut session = Session { app, out: out.clone(), theme, captured: Vec::new() };
-        if let Err(error) = session.all() {
-            session.app.diagnose(&out);
-            return Err(format!("{theme} theme: {error}").into());
+        for attempt in 1.. {
+            desktop::restore_wallpaper();
+            let place = folder.join(format!("{theme}-{attempt}"));
+            let app = App::install(Path::new(exe), &place, theme)?;
+            let mut session = Session { app, out: out.clone(), theme, captured: Vec::new() };
+            desktop::start_watching();
+            let result = session.all();
+            if let Err(error) = result {
+                session.app.diagnose(&out);
+                // A fresh machine opens windows of its own, and the flyout closes for them as it does for a person.
+                // Only that is worth another try: a flyout that closes by itself is a failure.
+                match desktop::intruder() {
+                    Some(window) if attempt < 4 => {
+                        println!("{error}\nInterrupted by {window}; starting over.");
+                        continue;
+                    }
+                    _ => return Err(format!("{theme} theme: {error}").into()),
+                }
+            }
+            captured.append(&mut session.captured);
+            session.app.exit()?;
+            session.app.check_portable(&before)?;
+            break;
         }
-        captured.append(&mut session.captured);
-        session.app.exit()?;
-        session.app.check_portable(&before)?;
     }
     let manifest = json!({ "wallpapers": "wallhaven.cc", "screenshots": captured });
     fs::write(out.join("manifest.json"), serde_json::to_string_pretty(&manifest)? + "\n")?;
