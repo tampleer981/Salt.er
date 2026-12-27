@@ -4,7 +4,7 @@ use crate::Result;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RegSetKeyValueW};
@@ -30,7 +30,47 @@ impl Rect {
 }
 
 pub fn pause(millis: u64) {
+    alive();
     std::thread::sleep(Duration::from_millis(millis));
+    alive();
+}
+
+/// When the test last did something, and what it is doing.
+static PROGRESS: Mutex<Option<(Instant, String)>> = Mutex::new(None);
+
+/// Longer than any single call of the test may take, downloads included.
+const STUCK: Duration = Duration::from_secs(120);
+
+fn alive() {
+    if let Ok(mut progress) = PROGRESS.lock()
+        && let Some((at, _)) = progress.as_mut()
+    {
+        *at = Instant::now();
+    }
+}
+
+/// Notes what the test does next, for the report of [`start_watchdog`].
+pub fn step(what: &str) {
+    if let Ok(mut progress) = PROGRESS.lock() {
+        *progress = Some((Instant::now(), what.to_owned()));
+    }
+}
+
+/// Ends the test with a report when a call never returns, instead of waiting for the machine's time limit, which
+/// leaves no log.
+pub fn start_watchdog() {
+    step("starting");
+    std::thread::spawn(|| {
+        loop {
+            std::thread::sleep(Duration::from_secs(5));
+            let stuck = PROGRESS.lock().ok().and_then(|p| p.clone()).filter(|(at, _)| at.elapsed() > STUCK);
+            if let Some((_, what)) = stuck {
+                println!("error: stuck for {} s while {what}", STUCK.as_secs());
+                report_input(unsafe { FindWindowW(w!("Salt.er.Flyout"), None) }.ok());
+                std::process::exit(3);
+            }
+        }
+    });
 }
 
 pub fn screen() -> (i32, i32) {
@@ -43,6 +83,7 @@ fn wallpaper_file() -> PathBuf {
 
 /// Makes the desktop look like a typical one: Full HD, a wallpaper, transparency and animations.
 pub fn prepare() -> Result {
+    step("preparing the desktop");
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let mode = DEVMODEW {
@@ -112,6 +153,7 @@ fn fetch_wallpaper() -> Result {
 
 /// Puts the wallpaper of the test back after the app has changed it.
 pub fn restore_wallpaper() {
+    step("restoring the wallpaper");
     close_dialogs();
     let file = wallpaper_file();
     if file.exists() {

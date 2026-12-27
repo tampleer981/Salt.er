@@ -108,6 +108,7 @@ impl App {
     /// Ends the app.
     pub fn exit(&mut self) -> Result {
         if let Some(mut process) = self.process.take() {
+            desktop::step("ending the app");
             process.kill()?;
             process.wait()?;
         }
@@ -148,6 +149,7 @@ impl App {
 
     /// Waits until `condition` holds.
     pub fn wait(&mut self, what: &str, condition: impl Fn(&Self) -> Result<bool>) -> Result {
+        desktop::step(&format!("waiting for {what}"));
         let start = Instant::now();
         let mut last = None;
         while start.elapsed() < TIMEOUT {
@@ -184,6 +186,7 @@ impl App {
 
     /// Finds a control by name, waiting for it if needed.
     pub fn find(&self, name: &str) -> Result<Element> {
+        desktop::step(&format!("looking for {name}"));
         let start = Instant::now();
         loop {
             match self.try_find(name) {
@@ -326,6 +329,7 @@ impl App {
 
     /// Prints the log and saves the whole screen.
     pub fn diagnose(&mut self, out: &Path) {
+        desktop::step("writing the report");
         println!("---- app log\n{}----", self.log());
         desktop::report_input(self.handle());
         let folder = out.join("diagnostics");
